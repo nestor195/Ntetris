@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b0f1a">
+  <title>Ntetris</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game">
+    <header class="panel">
+      <h1 class="logo">NTETRIS</h1>
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-label">Nivel</span>
+          <span class="stat-value" id="level">1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Puntaje</span>
+          <span class="stat-value" id="score">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Líneas</span>
+          <span class="stat-value" id="lines">0</span>
+        </div>
+      </div>
+      <div class="next">
+        <span class="stat-label">Siguiente</span>
+        <div class="next-grid" id="next" aria-hidden="true"></div>
+      </div>
+      <div class="side-actions">
+        <button type="button" class="btn btn-small" id="pauseBtn">Pausa</button>
+        <button type="button" class="btn btn-small" id="restartBtn">Reiniciar</button>
+      </div>
+    </header>
+
+    <section class="board-wrap">
+      <div class="board" id="board" role="img" aria-label="Tablero de Tetris"></div>
+      <div class="overlay" id="overlay">
+        <h2 id="overlayTitle">Ntetris</h2>
+        <p id="overlayText">Flechas para mover, ↑ para rotar, espacio para bajar de golpe.</p>
+        <button type="button" class="btn" id="startBtn">Jugar</button>
+      </div>
+    </section>
+
+    <nav class="touch-controls" aria-label="Controles táctiles">
+      <button type="button" class="tbtn" data-action="left" aria-label="Izquierda">◀</button>
+      <button type="button" class="tbtn" data-action="rotate" aria-label="Rotar">⟳</button>
+      <button type="button" class="tbtn" data-action="right" aria-label="Derecha">▶</button>
+      <button type="button" class="tbtn" data-action="down" aria-label="Bajar">▼</button>
+      <button type="button" class="tbtn tbtn-wide" data-action="drop" aria-label="Bajar de golpe">Soltar</button>
+    </nav>
+  </main>
+  <script src="ntetris.js"></script>
+</body>
+</html>

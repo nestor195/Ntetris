@@ -1,0 +1,530 @@
+/* Ntetris - Tetris clásico en JavaScript vanilla.
+   El tablero y las piezas son elementos HTML (divs) con estilos en CSS. */
+(function () {
+  'use strict';
+
+  var COLS = 10;
+  var ROWS = 20;
+
+  // Matrices de las 7 piezas clásicas.
+  var SHAPES = {
+    I: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
+    J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    O: [[1, 1], [1, 1]],
+    S: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    T: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    Z: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+  };
+  var TYPES = ['I', 'J', 'L', 'O', 'S', 'T', 'Z'];
+
+  var LINE_POINTS = { 1: 100, 2: 300, 3: 500, 4: 800 };
+  var LEVEL_STEP = 1500;  // puntos por nivel
+  var MAX_LEVEL = 12;
+  var BASE_INTERVAL = 800; // ms por caída en nivel 1
+  var HIGH_SCORE_KEY = 'ntetris.highscore';
+
+  var boardEl = document.getElementById('board');
+  var nextEl = document.getElementById('next');
+  var levelEl = document.getElementById('level');
+  var scoreEl = document.getElementById('score');
+  var linesEl = document.getElementById('lines');
+  var overlay = document.getElementById('overlay');
+  var overlayTitle = document.getElementById('overlayTitle');
+  var overlayText = document.getElementById('overlayText');
+  var startBtn = document.getElementById('startBtn');
+  var pauseBtn = document.getElementById('pauseBtn');
+  var restartBtn = document.getElementById('restartBtn');
+
+  // ---------- creación de la grilla ----------
+  var cells = [];
+  for (var i = 0; i < COLS * ROWS; i++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    boardEl.appendChild(cell);
+    cells.push(cell);
+  }
+
+  var nextCells = [];
+  for (var j = 0; j < 16; j++) {
+    var ncell = document.createElement('div');
+    ncell.className = 'cell';
+    nextEl.appendChild(ncell);
+    nextCells.push(ncell);
+  }
+
+  // ---------- estado ----------
+  var grid, current, nextType, bag, score, lines, level, state, dropCounter, lastTime, rafId;
+
+  function emptyGrid() {
+    var g = [];
+    for (var r = 0; r < ROWS; r++) {
+      g.push(new Array(COLS).fill(null));
+    }
+    return g;
+  }
+
+  function refillBag() {
+    bag = TYPES.slice();
+    for (var k = bag.length - 1; k > 0; k--) {
+      var n = Math.floor(Math.random() * (k + 1));
+      var tmp = bag[k];
+      bag[k] = bag[n];
+      bag[n] = tmp;
+    }
+  }
+
+  function nextFromBag() {
+    if (!bag || bag.length === 0) refillBag();
+    return bag.pop();
+  }
+
+  function cloneMatrix(m) {
+    return m.map(function (row) { return row.slice(); });
+  }
+
+  function rotateMatrix(m) {
+    var size = m.length;
+    var out = [];
+    for (var r = 0; r < size; r++) {
+      out.push(new Array(size).fill(0));
+    }
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        out[x][size - 1 - y] = m[y][x];
+      }
+    }
+    return out;
+  }
+
+  function spawn(type) {
+    var matrix = cloneMatrix(SHAPES[type]);
+    var width = matrix[0].length;
+    // arranca arriba, centrada
+    var x = Math.floor((COLS - width) / 2);
+    var y = type === 'I' ? -1 : 0;
+    current = { type: type, matrix: matrix, x: x, y: y };
+    if (collides(matrix, x, y)) {
+      gameOver();
+    }
+  }
+
+  function collides(matrix, posX, posY) {
+    for (var y = 0; y < matrix.length; y++) {
+      for (var x = 0; x < matrix[y].length; x++) {
+        if (!matrix[y][x]) continue;
+        var boardX = posX + x;
+        var boardY = posY + y;
+        if (boardX < 0 || boardX >= COLS || boardY >= ROWS) return true;
+        if (boardY < 0) continue;
+        if (grid[boardY][boardX]) return true;
+      }
+    }
+    return false;
+  }
+
+  function move(dx) {
+    if (state !== 'playing') return false;
+    if (!collides(current.matrix, current.x + dx, current.y)) {
+      current.x += dx;
+      render();
+      return true;
+    }
+    return false;
+  }
+
+  function rotate() {
+    if (state !== 'playing') return;
+    var rotated = rotateMatrix(current.matrix);
+    var kicks = [0, -1, 1, -2, 2];
+    for (var i = 0; i < kicks.length; i++) {
+      if (!collides(rotated, current.x + kicks[i], current.y)) {
+        current.matrix = rotated;
+        current.x += kicks[i];
+        render();
+        return;
+      }
+      // patada hacia arriba, útil contra el piso
+      if (!collides(rotated, current.x + kicks[i], current.y - 1)) {
+        current.matrix = rotated;
+        current.x += kicks[i];
+        current.y -= 1;
+        render();
+        return;
+      }
+    }
+  }
+
+  function stepDown() {
+    if (collides(current.matrix, current.x, current.y + 1)) {
+      lockPiece();
+      return false;
+    }
+    current.y += 1;
+    return true;
+  }
+
+  function softDrop() {
+    if (state !== 'playing') return;
+    if (stepDown()) {
+      score += 1;
+      updateStats();
+    }
+    dropCounter = 0;
+    render();
+  }
+
+  function hardDrop() {
+    if (state !== 'playing') return;
+    var dropped = 0;
+    while (!collides(current.matrix, current.x, current.y + 1)) {
+      current.y += 1;
+      dropped++;
+    }
+    score += dropped * 2;
+    updateStats();
+    lockPiece();
+  }
+
+  function lockPiece() {
+    for (var y = 0; y < current.matrix.length; y++) {
+      for (var x = 0; x < current.matrix[y].length; x++) {
+        if (!current.matrix[y][x]) continue;
+        var boardY = current.y + y;
+        var boardX = current.x + x;
+        if (boardY < 0) continue; // pieza que quedó arriba del todo
+        grid[boardY][boardX] = current.type;
+      }
+    }
+    clearLines();
+    if (state !== 'playing') return;
+    spawn(nextType);
+    nextType = nextFromBag();
+    renderNext();
+    dropCounter = 0;
+    render();
+  }
+
+  function clearLines() {
+    var cleared = 0;
+    for (var y = ROWS - 1; y >= 0; y--) {
+      var full = true;
+      for (var x = 0; x < COLS; x++) {
+        if (!grid[y][x]) { full = false; break; }
+      }
+      if (full) {
+        grid.splice(y, 1);
+        grid.unshift(new Array(COLS).fill(null));
+        cleared++;
+        y++; // revisar la misma fila otra vez
+      }
+    }
+    if (cleared > 0) {
+      lines += cleared;
+      score += (LINE_POINTS[cleared] || 0) * level;
+      updateStats();
+    }
+  }
+
+  function levelForScore(value) {
+    return Math.min(MAX_LEVEL, 1 + Math.floor(value / LEVEL_STEP));
+  }
+
+  function dropInterval() {
+    return Math.max(70, BASE_INTERVAL * Math.pow(0.84, level - 1));
+  }
+
+  function updateStats() {
+    var newLevel = levelForScore(score);
+    var subio = newLevel > level;
+    level = newLevel;
+    levelEl.textContent = String(level);
+    scoreEl.textContent = String(score);
+    linesEl.textContent = String(lines);
+    boardEl.setAttribute('data-level', String(level));
+    boardEl.style.setProperty('--level-glow', String(Math.min(12, (level - 1) * 1.2)));
+    // el brillo del tablero crece con el nivel (se usa en CSS)
+    document.querySelector('.board-wrap').style.setProperty('--glow', String(Math.min(30, (level - 1) * 3)));
+    if (subio) {
+      levelEl.classList.remove('bump');
+      void levelEl.offsetWidth; // reinicia la animación
+      levelEl.classList.add('bump');
+    }
+  }
+
+  function render() {
+    for (var i = 0; i < cells.length; i++) {
+      cells[i].className = 'cell';
+      cells[i].removeAttribute('data-piece');
+    }
+    for (var y = 0; y < ROWS; y++) {
+      for (var x = 0; x < COLS; x++) {
+        var type = grid[y][x];
+        if (type) paintCell(x, y, type);
+      }
+    }
+    if (current) {
+      for (var py = 0; py < current.matrix.length; py++) {
+        for (var px = 0; px < current.matrix[py].length; px++) {
+          if (!current.matrix[py][px]) continue;
+          var by = current.y + py;
+          var bx = current.x + px;
+          if (by < 0) continue;
+          paintCell(bx, by, current.type);
+        }
+      }
+    }
+  }
+
+  function paintCell(x, y, type) {
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+    var el = cells[y * COLS + x];
+    el.className = 'cell filled';
+    el.setAttribute('data-piece', type);
+  }
+
+  function renderNext() {
+    for (var i = 0; i < nextCells.length; i++) {
+      nextCells[i].className = 'cell';
+      nextCells[i].removeAttribute('data-piece');
+    }
+    if (!nextType) return;
+    var matrix = SHAPES[nextType];
+    var minX = 99, maxX = -1, minY = 99, maxY = -1;
+    for (var y = 0; y < matrix.length; y++) {
+      for (var x = 0; x < matrix[y].length; x++) {
+        if (!matrix[y][x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    var offX = Math.floor((4 - (maxX - minX + 1)) / 2) - minX;
+    var offY = Math.floor((4 - (maxY - minY + 1)) / 2) - minY;
+    for (var yy = 0; yy < matrix.length; yy++) {
+      for (var xx = 0; xx < matrix[yy].length; xx++) {
+        if (!matrix[yy][xx]) continue;
+        var cx = xx + offX;
+        var cy = yy + offY;
+        if (cx < 0 || cx >= 4 || cy < 0 || cy >= 4) continue;
+        var el = nextCells[cy * 4 + cx];
+        el.className = 'cell filled';
+        el.setAttribute('data-piece', nextType);
+      }
+    }
+  }
+
+  // ---------- bucle ----------
+  function loop(time) {
+    rafId = requestAnimationFrame(loop);
+    if (state !== 'playing') {
+      lastTime = time;
+      return;
+    }
+    if (!lastTime) lastTime = time;
+    var delta = time - lastTime;
+    lastTime = time;
+    dropCounter += delta;
+    if (dropCounter >= dropInterval()) {
+      dropCounter = 0;
+      if (!stepDown()) {
+        render();
+        return;
+      }
+      render();
+    }
+  }
+
+  function showOverlay(title, text, buttonLabel) {
+    overlayTitle.textContent = title;
+    overlayText.textContent = text;
+    startBtn.textContent = buttonLabel;
+    overlay.hidden = false;
+  }
+
+  function hideOverlay() {
+    overlay.hidden = true;
+  }
+
+  function setState(next) {
+    state = next;
+    document.body.setAttribute('data-state', next);
+    pauseBtn.textContent = state === 'paused' ? 'Seguir' : 'Pausa';
+  }
+
+  function reset() {
+    grid = emptyGrid();
+    bag = [];
+    score = 0;
+    lines = 0;
+    level = 1;
+    dropCounter = 0;
+    lastTime = 0;
+    nextType = nextFromBag();
+    spawn(nextFromBag());
+    updateStats();
+    renderNext();
+    render();
+    setState('ready');
+    showOverlay('Ntetris', 'Flechas para mover, ↑ para rotar, espacio para bajar de golpe. En el celular, usá los botones de abajo.', 'Jugar');
+  }
+
+  function start() {
+    if (state === 'over') {
+      reset();
+    }
+    if (state === 'paused') {
+      togglePause();
+      return;
+    }
+    hideOverlay();
+    setState('playing');
+    lastTime = 0;
+    dropCounter = 0;
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      setState('paused');
+      showOverlay('Pausa', 'El juego está detenido.', 'Seguir');
+    } else if (state === 'paused') {
+      hideOverlay();
+      setState('playing');
+      lastTime = 0;
+    }
+  }
+
+  function gameOver() {
+    setState('over');
+    if (current) current = null;
+    var best = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
+    var record = score > best;
+    if (record) {
+      try { localStorage.setItem(HIGH_SCORE_KEY, String(score)); } catch (e) { /* sin storage */ }
+    }
+    var text = 'Puntaje: ' + score + ' · Líneas: ' + lines + ' · Nivel: ' + level;
+    if (record && score > 0) text += ' — ¡Nuevo récord!';
+    showOverlay('Game Over', text, 'Jugar de nuevo');
+  }
+
+  function restart() {
+    reset();
+    start();
+  }
+
+  // ---------- controles ----------
+  document.addEventListener('keydown', function (e) {
+    var key = e.key;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' ', 'Spacebar'].indexOf(key) !== -1) {
+      e.preventDefault();
+    }
+    if (key === 'Enter' && state !== 'playing') {
+      start();
+      return;
+    }
+    if (key === 'p' || key === 'P') {
+      togglePause();
+      return;
+    }
+    if (key === 'r' || key === 'R') {
+      restart();
+      return;
+    }
+    if (state !== 'playing') return;
+    switch (key) {
+      case 'ArrowLeft': move(-1); break;
+      case 'ArrowRight': move(1); break;
+      case 'ArrowDown': softDrop(); break;
+      case 'ArrowUp': rotate(); break;
+      case ' ':
+      case 'Spacebar': hardDrop(); break;
+    }
+  });
+
+  function bindTouchButtons() {
+    var buttons = document.querySelectorAll('[data-action]');
+    Array.prototype.forEach.call(buttons, function (btn) {
+      var action = btn.getAttribute('data-action');
+      var repeatTimer = null;
+      var delayTimer = null;
+
+      function fire() {
+        if (state === 'playing') {
+          if (action === 'left') move(-1);
+          else if (action === 'right') move(1);
+          else if (action === 'down') softDrop();
+        } else if (action === 'down' && state !== 'playing') {
+          // nada
+        }
+      }
+
+      function startRepeat(e) {
+        e.preventDefault();
+        if (state !== 'playing') {
+          if (action === 'rotate' || action === 'drop') return;
+        }
+        if (action === 'rotate') { rotate(); return; }
+        if (action === 'drop') { hardDrop(); return; }
+        fire();
+        delayTimer = window.setTimeout(function () {
+          repeatTimer = window.setInterval(fire, 90);
+        }, 220);
+      }
+
+      function stopRepeat() {
+        if (delayTimer) window.clearTimeout(delayTimer);
+        if (repeatTimer) window.clearInterval(repeatTimer);
+        delayTimer = null;
+        repeatTimer = null;
+      }
+
+      btn.addEventListener('touchstart', startRepeat, { passive: false });
+      btn.addEventListener('touchend', stopRepeat);
+      btn.addEventListener('touchcancel', stopRepeat);
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); startRepeat(e); });
+      btn.addEventListener('mouseup', stopRepeat);
+      btn.addEventListener('mouseleave', stopRepeat);
+      btn.addEventListener('click', function (e) { e.preventDefault(); });
+    });
+  }
+
+  startBtn.addEventListener('click', function () {
+    if (state === 'paused') togglePause();
+    else if (state === 'over') { reset(); start(); }
+    else start();
+  });
+  pauseBtn.addEventListener('click', function () {
+    if (state === 'playing' || state === 'paused') togglePause();
+  });
+  restartBtn.addEventListener('click', restart);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && state === 'playing') togglePause();
+  });
+
+  bindTouchButtons();
+  reset();
+  rafId = requestAnimationFrame(loop);
+
+  // pequeño hook para pruebas automatizadas
+  window.Ntetris = {
+    get state() { return state; },
+    get score() { return score; },
+    get lines() { return lines; },
+    get level() { return level; },
+    get grid() { return grid; },
+    get piece() {
+      return current ? { type: current.type, x: current.x, y: current.y, matrix: current.matrix } : null;
+    },
+    start: start,
+    moveLeft: function () { move(-1); },
+    moveRight: function () { move(1); },
+    rotate: rotate,
+    softDrop: softDrop,
+    hardDrop: hardDrop,
+    pause: togglePause,
+    restart: restart,
+    setScore: function (v) { score = v; updateStats(); }
+  };
+})();

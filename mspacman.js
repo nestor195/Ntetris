@@ -6,7 +6,7 @@
   var COLS = 28;
   var ROWS = 31;
   var GAME_SPEED = 0.9;
-  var MAZES = [{"name":"clásico","grid":["############################","#............##............#","#.####.#####.##.#####.####.#","#o####.#####.##.#####.####o#","#.####.#####.##.#####.####.#","#..........................#","#.####.##.########.##.####.#","#.####.##.########.##.####.#","#......##....##....##......#","######.##### ## #####.######","######.##### ## #####.######","######.##          ##.######","######.## ##--#--# ##.######","######.## #      # ##.######","      .   #      #   .      ","######.## #      # ##.######","######.## ######## ##.######","######.##          ##.######","######.## ######## ##.######","######.## ######## ##.######","#............##............#","#.####.#####.##.#####.####.#","#.####.#####.##.#####.####.#","#o..##.......  .......##..o#","###.##.##.########.##.##.###","###.##.##.########.##.##.###","#......##....##....##......#","#.##########.##.##########.#","#.##########.##.##########.#","#..........................#","############################"]},{"name":"arcade","grid":["############################","#............##............#","#.##########.##.##########.#","#o##########.##.##########o#","#.##########.##.##########.#","#..........................#","#.##.#####.######.#####.##.#","#.##.#####.######.#####.##.#","#......##..........##......#","######.##.########.##.######","XXXXX#.##.########.##.#XXXXX","XXXXX#.##          ##.#XXXXX","XXXXX#.## ##--#--# ##.#XXXXX","######.## #      # ##.######","      .   #      #   .      ","######.## #      # ##.######","XXXXX#.## ######## ##.#XXXXX","XXXXX#.##          ##.#XXXXX","XXXXX#.## ######## ##.#XXXXX","######.## ######## ##.######","#............##............#","#.####.#####.##.#####.####.#","#.####.#####.##.#####.####.#","#o..##.......  .......##..o#","###.##.##.########.##.##.###","###.##.##.########.##.##.###","#......##....##....##......#","#.##########.##.##########.#","#.##########.##.##########.#","#..........................#","############################"]}];
+  var MAZES = [{"name":"clásico","grid":["############################","#............##............#","#.####.#####.##.#####.####.#","#o####.#####.##.#####.####o#","#.####.#####.##.#####.####.#","#..........................#","#.####.##.########.##.####.#","#.####.##.########.##.####.#","#......##....##....##......#","######.##### ## #####.######","######.##### ## #####.######","######.##          ##.######","######.## #------# ##.######","######.## #      # ##.######","      .   #      #   .      ","######.## #      # ##.######","######.## ######## ##.######","######.##          ##.######","######.## ######## ##.######","######.## ######## ##.######","#............##............#","#.####.#####.##.#####.####.#","#.####.#####.##.#####.####.#","#o..##.......  .......##..o#","###.##.##.########.##.##.###","###.##.##.########.##.##.###","#......##....##....##......#","#.##########.##.##########.#","#.##########.##.##########.#","#..........................#","############################"]},{"name":"arcade","grid":["############################","#............##............#","#.##########.##.##########.#","#o##########.##.##########o#","#.##########.##.##########.#","#..........................#","#.##.#####.######.#####.##.#","#.##.#####.######.#####.##.#","#......##..........##......#","######.##.########.##.######","XXXXX#.##.########.##.#XXXXX","XXXXX#.##          ##.#XXXXX","XXXXX#.## #------# ##.#XXXXX","######.## #      # ##.######","      .   #      #   .      ","######.## #      # ##.######","XXXXX#.## ######## ##.#XXXXX","XXXXX#.##          ##.#XXXXX","XXXXX#.## ######## ##.#XXXXX","######.## ######## ##.######","#............##............#","#.####.#####.##.#####.####.#","#.####.#####.##.#####.####.#","#o..##.......  .......##..o#","###.##.##.########.##.##.###","###.##.##.########.##.##.###","#......##....##....##......#","#.##########.##.##########.#","#.##########.##.##########.#","#..........................#","############################"]}];
 
   var PAC_START = { x: 13, y: 23 };
   var HOUSE = { x1: 11, x2: 16, y1: 13, y2: 15 };
@@ -957,23 +957,28 @@
     return (window.performance && performance.now) ? performance.now() : Date.now();
   }
 
-  function canvasPoint(e) {
-    var r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  function screenPoint(e) {
+    return { x: e.clientX, y: e.clientY };
   }
 
   function onPointerDown(e) {
+    if (!visible || document.body.getAttribute('data-game') !== 'pacman') return;
+    if (touch) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    var p = canvasPoint(e);
-    touch = { id: e.pointerId, x0: p.x, y0: p.y, ax: p.x, ay: p.y, t0: nowMs(), moved: false };
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
+    var target = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
+    if (target && target.closest && target.closest('button, a, input, select, textarea, [role="button"], [role="tab"], [contenteditable="true"]')) return;
+    var p = screenPoint(e);
+    var captureTarget = target && typeof target.setPointerCapture === 'function' ? target : null;
+    touch = { id: e.pointerId, x0: p.x, y0: p.y, ax: p.x, ay: p.y, t0: nowMs(), moved: false, captureTarget: captureTarget };
+    try { if (captureTarget) captureTarget.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
     e.preventDefault();
   }
 
   function onPointerMove(e) {
     if (!touch || e.pointerId !== touch.id) return;
+    if (!visible || document.body.getAttribute('data-game') !== 'pacman') { touch = null; return; }
     e.preventDefault();
-    var p = canvasPoint(e);
+    var p = screenPoint(e);
     var dx = p.x - touch.ax;
     var dy = p.y - touch.ay;
     if (Math.abs(dx) < GESTURE_STEP && Math.abs(dy) < GESTURE_STEP) return;
@@ -986,13 +991,15 @@
 
   function onPointerUp(e) {
     if (!touch || e.pointerId !== touch.id) return;
-    var p = canvasPoint(e);
-    var dx = p.x - touch.x0;
-    var dy = p.y - touch.y0;
-    var dt = nowMs() - touch.t0;
-    var tap = !touch.moved && Math.abs(dx) <= TAP_SLOP && Math.abs(dy) <= TAP_SLOP && dt <= TAP_MS;
+    var activeTouch = touch;
+    var p = screenPoint(e);
+    var dx = p.x - activeTouch.x0;
+    var dy = p.y - activeTouch.y0;
+    var dt = nowMs() - activeTouch.t0;
+    var tap = !activeTouch.moved && Math.abs(dx) <= TAP_SLOP && Math.abs(dy) <= TAP_SLOP && dt <= TAP_MS;
     touch = null;
-    try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* nada */ }
+    try { if (activeTouch.captureTarget) activeTouch.captureTarget.releasePointerCapture(e.pointerId); } catch (err) { /* nada */ }
+    if (!visible || document.body.getAttribute('data-game') !== 'pacman') return;
     if (tap) {
       if (state === 'playing') {
         pause();
@@ -1011,12 +1018,18 @@
 
   function bindInput() {
     document.addEventListener('keydown', onKeyDown);
+    if (!document.getElementById('pmGestureStyle')) {
+      var gestureStyle = document.createElement('style');
+      gestureStyle.id = 'pmGestureStyle';
+      gestureStyle.textContent = 'body[data-game="pacman"] { touch-action: none; }';
+      document.head.appendChild(gestureStyle);
+    }
     if (window.PointerEvent) {
-      canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
-      canvas.addEventListener('pointermove', onPointerMove, { passive: false });
-      canvas.addEventListener('pointerup', onPointerUp);
-      canvas.addEventListener('pointercancel', onPointerCancel);
-      canvas.addEventListener('lostpointercapture', onPointerCancel);
+      document.addEventListener('pointerdown', onPointerDown, { passive: false, capture: true });
+      document.addEventListener('pointermove', onPointerMove, { passive: false, capture: true });
+      document.addEventListener('pointerup', onPointerUp, true);
+      document.addEventListener('pointercancel', onPointerCancel, true);
+      document.addEventListener('lostpointercapture', onPointerCancel, true);
     }
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     startBtn.addEventListener('click', function () {
@@ -1048,6 +1061,7 @@
   }
 
   // ---------- pantalla de presentación ----------
+
   function drawLogo() {
     if (!logoEl) return;
     var c = logoEl.getContext('2d');

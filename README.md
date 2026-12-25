@@ -39,6 +39,7 @@ El tamaño de la celda se calcula al cargar y al girar el teléfono, para que el
 - Cada 1500 puntos subís un nivel (hasta el nivel 12) y la pieza cae más rápido.
 - En el panel, debajo del nivel, se ve el **objetivo** del siguiente nivel (`objetivo 4500`) y una barra con lo que falta. Al llegar, el número del nivel hace un pulso y la barra destella. En el nivel 12 dice `nivel máximo` y la barra queda llena.
 - A partir del nivel 4 las piezas empiezan a brillar más, y el tablero también.
+- Al pasar de nivel aparece una pantalla con los **bailarines rusos**, el guiño clásico del Tetris: tres bailarines dibujados píxel por píxel que se agachan y patean al ritmo. El juego se detiene unos 3,6 segundos y sigue solo; también se cierra con un toque en la pantalla, con **Seguir** o con **Enter**.
 
 ## Transiciones
 

@@ -38,6 +38,11 @@
   var levelTargetEl = document.getElementById('levelTarget');
   var progressEl = document.getElementById('progress');
   var progressFill = document.getElementById('progressFill');
+  var levelUpEl = document.getElementById('levelUp');
+  var levelUpTitle = document.getElementById('levelUpTitle');
+  var levelUpBtn = document.getElementById('levelUpBtn');
+  var dancersEl = document.getElementById('levelUpDancers');
+  var dancersCtx = dancersEl && dancersEl.getContext ? dancersEl.getContext('2d') : null;
 
   // ---------- creación de la grilla ----------
   var cells = [];
@@ -58,6 +63,10 @@
 
   // ---------- estado ----------
   var grid, current, nextType, bag, score, lines, level, state, dropCounter, lastTime, rafId;
+  // nivel recién alcanzado, a la espera de mostrar la pantalla de los bailarines
+  var pendingLevel = 0;
+  var levelUpTimer = null;
+  var dancersRaf = 0;
 
   // Transición pendiente: se aplica a las celdas de la pieza en el próximo render.
   var pendingAnim = null;
@@ -263,6 +272,7 @@
       levelEl.classList.remove('bump');
       void levelEl.offsetWidth; // reinicia la animación
       levelEl.classList.add('bump');
+      pendingLevel = level; // la pantalla de los bailarines sale en el próximo cuadro
     }
     updateLevelGoal(subio);
   }
@@ -384,6 +394,13 @@
   // ---------- bucle ----------
   function loop(time) {
     rafId = requestAnimationFrame(loop);
+    // el nivel nuevo se anuncia recién cuando la pieza ya quedó acomodada
+    if (pendingLevel && state === 'playing') {
+      showLevelUp(pendingLevel);
+      pendingLevel = 0;
+      lastTime = time;
+      return;
+    }
     if (state !== 'playing') {
       lastTime = time;
       return;
@@ -422,8 +439,177 @@
     pauseBtn.textContent = state === 'paused' ? 'Seguir' : 'Pausa';
   }
 
+  // ---------- pantalla de subida de nivel: los bailarines rusos ----------
+  // El guiño clásico del Tetris: tres bailarines que se agachan y patean al
+  // ritmo mientras se anuncia el nivel nuevo. Dibujados píxel por píxel,
+  // sin imágenes ni dependencias.
+  var DANCER_W = 16;
+  var DANCER_H = 18;
+  var DANCER_SCALE = 4;
+  var DANCER_FRAME_MS = 190;
+  var LEVEL_UP_MS = 3600;
+  var DANCER_COLORS = {
+    D: '#a01c1c', // gorro
+    W: '#f3f1ea', // piel del gorro y mangas
+    S: '#e8b48c', // cara y manos
+    H: '#3a2318', // ojos y bigote
+    R: '#c0392b', // túnica
+    G: '#e8c34a', // faja
+    N: '#2b3a5c', // pantalón
+    K: '#14161c'  // botas
+  };
+  var DANCER_POSES = [
+    [ // agachado, brazos al costado
+      '.....DDDDDD.....',
+      '.....DDDDDD.....',
+      '....WWWWWWWW....',
+      '.....SSSSSS.....',
+      '.....SHSSHS.....',
+      '.....SSSSSS.....',
+      '.....SHHHHS.....',
+      '......SSSS......',
+      '...RRRRRRRRRR...',
+      '.WWRRRRRRRRRRWW.',
+      '.SWRRRRRRRRRRWS.',
+      '...RGGGGGGGGR...',
+      '..NNNNNNNNNNNN..',
+      '..NNNN....NNNN..',
+      '.KKKKK....KKKKK.',
+      '.KKKKK....KKKKK.',
+      '................',
+      '................'
+    ],
+    [ // patada al costado, brazos abiertos
+      '.....DDDDDD.....',
+      '.....DDDDDD.....',
+      '....WWWWWWWW....',
+      '.....SSSSSS.....',
+      '.....SHSSHS.....',
+      '.....SSSSSS.....',
+      '.....SHHHHS.....',
+      '......SSSS......',
+      'WWWRRRRRRRRRRWWW',
+      'WWWRRRRRRRRRRWWW',
+      'S..RRRRRRRRRRRRS',
+      '...RGGGGGGGGR...',
+      '..NNNNNNNNNNNN..',
+      '..NNNN....NNNN..',
+      '..KKKK....NNNNNN',
+      '.KKKKK.....KKKKK',
+      '................',
+      '................'
+    ]
+  ];
+
+  function drawDancer(pose, flip, x0, y0, s) {
+    var art = DANCER_POSES[pose];
+    for (var r = 0; r < art.length; r++) {
+      var row = art[r];
+      for (var col = 0; col < row.length; col++) {
+        var ch = row.charAt(col);
+        if (ch === '.') continue;
+        var color = DANCER_COLORS[ch];
+        if (!color) continue;
+        var cx = flip ? row.length - 1 - col : col;
+        dancersCtx.fillStyle = color;
+        dancersCtx.fillRect(x0 + cx * s, y0 + r * s, s, s);
+      }
+    }
+  }
+
+  function drawDancers(elapsed) {
+    if (!dancersCtx) return;
+    var W = dancersEl.width;
+    var H = dancersEl.height;
+    dancersCtx.clearRect(0, 0, W, H);
+
+    // piso iluminado
+    var floorY = H - 12;
+    var glow = dancersCtx.createLinearGradient(0, floorY - 26, 0, floorY);
+    glow.addColorStop(0, 'rgba(80, 170, 255, 0)');
+    glow.addColorStop(1, 'rgba(80, 170, 255, 0.16)');
+    dancersCtx.fillStyle = glow;
+    dancersCtx.fillRect(0, floorY - 26, W, 26);
+    dancersCtx.fillStyle = 'rgba(140, 210, 255, 0.45)';
+    dancersCtx.fillRect(0, floorY, W, 2);
+
+    var step = Math.floor(elapsed / DANCER_FRAME_MS);
+    var dancerW = DANCER_W * DANCER_SCALE;
+    var gap = (W - dancerW * 3) / 4;
+    for (var i = 0; i < 3; i++) {
+      var beat = (((step + i) % 4) + 4) % 4; // cada bailarín va un poco corrido
+      var pose = beat % 2 === 0 ? 0 : 1;
+      var flip = beat === 3;
+      var bounce = pose === 1 ? -2 : 0;
+      var x = Math.round(gap + i * (dancerW + gap));
+      var y = floorY - 2 - DANCER_H * DANCER_SCALE + bounce;
+      drawDancer(pose, flip, x, y, DANCER_SCALE);
+    }
+  }
+
+  function stopDancers() {
+    if (dancersRaf) {
+      cancelAnimationFrame(dancersRaf);
+      dancersRaf = 0;
+    }
+  }
+
+  function startDancers() {
+    stopDancers();
+    if (!dancersCtx) return;
+    drawDancers(0);
+    if (reduceMotion) return; // sin animación, pero la pantalla se ve igual
+    var t0 = 0;
+    var tick = function (ts) {
+      if (!t0) t0 = ts;
+      drawDancers(ts - t0);
+      dancersRaf = requestAnimationFrame(tick);
+    };
+    dancersRaf = requestAnimationFrame(tick);
+  }
+
+  function showLevelUp(n) {
+    if (!levelUpEl) return;
+    levelUpTitle.textContent = 'Nivel ' + n;
+    levelUpEl.hidden = false;
+    gesture = null;
+    setState('levelup');
+    startDancers();
+    levelUpTimer = window.setTimeout(dismissLevelUp, LEVEL_UP_MS);
+  }
+
+  // oculta la pantalla sin tocar el estado del juego
+  function closeLevelUp() {
+    if (levelUpTimer) {
+      window.clearTimeout(levelUpTimer);
+      levelUpTimer = null;
+    }
+    stopDancers();
+    if (levelUpEl) levelUpEl.hidden = true;
+  }
+
+  // sigue el juego: lo llama el temporizador, el botón o un toque
+  function dismissLevelUp() {
+    if (state !== 'levelup') {
+      closeLevelUp();
+      return;
+    }
+    closeLevelUp();
+    if (document.body.getAttribute('data-game') === 'pacman') {
+      // si se cambió de juego mientras tanto, queda en pausa al volver
+      setState('paused');
+      showOverlay('Pausa', 'El juego está detenido.', 'Seguir');
+      return;
+    }
+    setState('playing');
+    lastTime = 0;
+    dropCounter = 0;
+  }
+
   function reset() {
     pendingAnim = null;
+    pendingLevel = 0;
+    closeLevelUp();
     grid = emptyGrid();
     bag = [];
     score = 0;
@@ -441,6 +627,10 @@
   }
 
   function start() {
+    if (state === 'levelup') {
+      dismissLevelUp();
+      return;
+    }
     if (state === 'over') {
       reset();
     }
@@ -768,6 +958,13 @@
     if (state === 'playing' || state === 'paused') togglePause();
   });
   restartBtn.addEventListener('click', restart);
+  if (levelUpBtn) levelUpBtn.addEventListener('click', dismissLevelUp);
+  if (levelUpEl) {
+    levelUpEl.addEventListener('click', function (e) {
+      if (e.target === levelUpBtn) return;
+      dismissLevelUp();
+    });
+  }
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && state === 'playing') togglePause();
@@ -797,6 +994,7 @@
     get lines() { return lines; },
     get level() { return level; },
     get levelTarget() { return level >= MAX_LEVEL ? null : level * LEVEL_STEP; },
+    get levelUp() { return !!(levelUpEl && !levelUpEl.hidden); },
     get grid() { return grid; },
     get piece() {
       return current ? { type: current.type, x: current.x, y: current.y, matrix: current.matrix } : null;

@@ -317,7 +317,7 @@ body {
 
 /* ---------- pantalla de subida de nivel ----------
    Tapa el tablero mientras suena el guiño de los bailarines rusos. */
-.levelup {
+#levelUp {
   position: absolute;
   inset: 0;
   z-index: 3;
@@ -334,7 +334,7 @@ body {
   animation: levelup-in 0.22s ease;
 }
 
-.levelup[hidden] {
+#levelUp[hidden] {
   display: none;
 }
 
@@ -578,7 +578,7 @@ body {
     transition: none;
   }
 
-  .levelup {
+  #levelUp {
     animation: none;
   }
 }

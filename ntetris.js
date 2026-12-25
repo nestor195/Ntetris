@@ -485,6 +485,8 @@
 
   // ---------- controles ----------
   document.addEventListener('keydown', function (e) {
+    // con Ms. Pac-Man en pantalla el teclado es del otro juego
+    if (document.body.getAttribute('data-game') === 'pacman') return;
     var key = e.key;
     if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' ', 'Spacebar'].indexOf(key) !== -1) {
       e.preventDefault();
@@ -702,7 +704,8 @@
     var cell = Math.min(30, window.innerWidth * 0.08);
     root.style.setProperty('--cell', cell.toFixed(2) + 'px');
     for (var pass = 0; pass < 4; pass++) {
-      var overflow = gameEl.getBoundingClientRect().height + padY - window.innerHeight;
+      var rect = gameEl.getBoundingClientRect();
+      var overflow = rect.bottom - (window.innerHeight - parseFloat(bodyStyle.paddingBottom));
       if (overflow <= 0.5) break;
       cell = Math.max(10, cell - overflow / ROWS);
       root.style.setProperty('--cell', cell.toFixed(2) + 'px');
@@ -806,6 +809,7 @@
     hardDrop: hardDrop,
     pause: togglePause,
     restart: restart,
-    setScore: function (v) { score = v; updateStats(); }
+    setScore: function (v) { score = v; updateStats(); },
+    fit: fitBoard
   };
 })();

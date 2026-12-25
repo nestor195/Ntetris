@@ -1,6 +1,10 @@
-# Ntetris
+# Ntetris · Ms. Pac-Man
 
-Tetris clásico en JavaScript vanilla: el tablero y las piezas son elementos HTML (`div`) y el estilo de las piezas está en CSS. Sin frameworks ni dependencias.
+Dos juegos en la misma página, sin frameworks ni dependencias. Arriba de todo hay dos pestañas (**Ntetris** y **Ms. Pac-Man**) para pasar de uno al otro; también se puede entrar desde el botón *Jugar Ms. Pac-Man* de la pantalla de inicio del Tetris. Al cambiar de juego, el que queda atrás se pausa.
+
+## Ntetris
+
+Tetris clásico en JavaScript vanilla: el tablero y las piezas son elementos HTML (`div`) y el estilo de las piezas está en CSS.
 
 ## Cómo jugar
 
@@ -45,8 +49,32 @@ El tamaño de la celda se calcula al cargar y al girar el teléfono, para que el
 
 El récord queda guardado en el navegador (`localStorage`).
 
+## Ms. Pac-Man
+
+El laberinto se dibuja en un `<canvas>` y el juego corre entero en JavaScript vanilla.
+
+- **← → ↑ ↓** en la compu (también W A S D).
+- En el celular: **arrastrá el dedo** sobre el laberinto en la dirección que quieras ir; podés corregir el rumbo sin levantar el dedo. **Un toque** (sin arrastrar) pone pausa y otro toque la saca.
+- **P** pausa, **R** reinicia, **Enter** o **Espacio** arranca.
+
+Reglas, como el arcade:
+
+- Punto chico: 10 puntos. Píldora grande: 50 y asusta a los fantasmas 7 segundos (el tiempo se acorta a medida que suben los niveles).
+- Comerse un fantasma asustado: 200, 400, 800 y 1600 si los comés seguidos. Después vuelve a la casa y sale de nuevo.
+- **Blinky** (rojo), **Pinky** (rosa), **Inky** (celeste) y **Clyde** (naranja), cada uno con su forma de perseguir: Blinky va derecho, Pinky se adelanta cuatro casillas, Inky combina la posición de Blinky con la de Ms. Pac-Man y Clyde se acerca hasta ocho casillas y después se va a su rincón.
+- La casa de los fantasmas tiene **dos puertas**, así que salen por cualquiera de las dos.
+- Hay **dos laberintos** que se alternan al subir de nivel, y la velocidad sube un poco en cada uno.
+- **Fruta** a los 70 y a los 170 puntos comidos, y cambia con el nivel: cereza (100), frutilla (200), naranja (500), galletita (700), manzana (1000), pera (2000) y banana (5000). En el panel se ve la fruta del nivel.
+- Tres vidas. Al comer todos los puntos del laberinto pasás de nivel.
+- Récord guardado en el navegador (`localStorage`).
+
+En el celular el laberinto se ajusta al ancho y al alto de la pantalla: entra sin scroll, sin zoom y sin recarga por gesto (`touch-action: none`, `overscroll-behavior: none` y el mismo bloqueo de `touchmove` que usa el Tetris).
+
 ## Archivos
 
 - `index.html` — estructura del tablero, panel de puntaje y controles.
 - `styles.css` — colores clásicos de las piezas, brillo por nivel y diseño responsive.
-- `ntetris.js` — lógica del juego: piezas, rotación, colisiones, líneas, niveles y velocidad.
+- `ntetris.js` — lógica del Tetris: piezas, rotación, colisiones, líneas, niveles y velocidad.
+- `mspacman.js` — Ms. Pac-Man: laberintos, movimiento, inteligencia de los fantasmas, puntos, frutas, vidas y niveles.
+- `mspacman.css` — pestañas de juego y diseño del panel y del tablero de Ms. Pac-Man.
+- `games.js` — el selector que muestra un juego y pausa el otro.

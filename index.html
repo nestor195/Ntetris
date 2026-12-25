@@ -4,11 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#0b0f1a">
-  <title>Ntetris</title>
+  <link rel="icon" href="data:,">
+  <title>Ntetris · Ms. Pac-Man</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="mspacman.css">
 </head>
-<body>
-  <main class="game">
+<body data-game="tetris">
+  <nav class="game-tabs" role="tablist" aria-label="Elegí el juego">
+    <button type="button" class="game-tab is-active" id="tabTetris" data-game="tetris" role="tab" aria-selected="true">Ntetris</button>
+    <button type="button" class="game-tab" id="tabPacman" data-game="pacman" role="tab" aria-selected="false">Ms. Pac-Man</button>
+  </nav>
+
+  <main class="game" id="game-tetris">
     <header class="panel">
       <h1 class="logo">NTETRIS</h1>
       <div class="stats">
@@ -47,6 +54,7 @@
         <p id="overlayText">Arrastrá el dedo para mover, tocá para rotar y deslizá abajo para bajar.</p>
         <p class="overlay-sub" id="overlaySub">En la compu: flechas, espacio, P y R.</p>
         <button type="button" class="btn" id="startBtn">Jugar</button>
+        <button type="button" class="btn btn-ghost" id="toPacmanBtn">Jugar Ms. Pac-Man</button>
       </div>
     </section>
 
@@ -61,6 +69,54 @@
       </div>
     </nav>
   </main>
+
+  <main class="game game-pacman" id="game-pacman" hidden>
+    <header class="panel pm-panel">
+      <h1 class="logo pm-logo">MS. PAC-MAN</h1>
+      <div class="stats pm-stats">
+        <div class="stat">
+          <span class="stat-label">Puntaje</span>
+          <span class="stat-value" id="pmScore">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Nivel</span>
+          <span class="stat-value" id="pmLevel">1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Vidas</span>
+          <span class="stat-value pm-lives" id="pmLives">●●●</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Récord</span>
+          <span class="stat-value" id="pmBest">0</span>
+        </div>
+        <div class="stat stat-fruit">
+          <span class="stat-label">Fruta</span>
+          <canvas id="pmFruit" width="30" height="30" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="side-actions">
+        <button type="button" class="btn btn-small" id="pmPauseBtn">Pausa</button>
+        <button type="button" class="btn btn-small" id="pmRestartBtn">Reiniciar</button>
+      </div>
+    </header>
+
+    <section class="pm-board-wrap">
+      <canvas id="pmCanvas" width="392" height="496" role="img" aria-label="Laberinto de Ms. Pac-Man"></canvas>
+      <div class="overlay" id="pmOverlay">
+        <canvas class="pm-logo-art" id="pmLogo" width="264" height="88" aria-hidden="true"></canvas>
+        <h2 id="pmOverlayTitle">MS. PAC-MAN</h2>
+        <p id="pmOverlayText">Comé todos los puntos y esquivá a los cuatro fantasmas. Las píldoras grandes los asustan y te dejan comerlos.</p>
+        <p class="overlay-sub" id="pmOverlaySub">Flechas en la compu · arrastrá el dedo en el celular</p>
+        <button type="button" class="btn" id="pmStartBtn">Jugar</button>
+      </div>
+    </section>
+
+    <p class="pm-hint" id="pmHint">Arrastrá el dedo por el laberinto para mover a Ms. Pac-Man · tocá para pausa</p>
+  </main>
+
   <script src="ntetris.js"></script>
+  <script src="mspacman.js"></script>
+  <script src="games.js"></script>
 </body>
 </html>

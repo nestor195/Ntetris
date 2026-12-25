@@ -4,13 +4,13 @@
   --line: rgba(255, 255, 255, 0.06);
   --text: #e8eefc;
   --muted: #7d8aa8;
-  --cell: clamp(12px, min(8vw, calc((100vh - 252px) / 20)), 30px);
+  --cell: clamp(12px, min(8vw, calc((100vh - 288px) / 20)), 30px);
   --glow: 0px;
 }
 
 @supports (height: 100dvh) {
   :root {
-    --cell: clamp(12px, min(8vw, calc((100dvh - 252px) / 20)), 30px);
+    --cell: clamp(12px, min(8vw, calc((100dvh - 288px) / 20)), 30px);
   }
 }
 
@@ -218,6 +218,46 @@ body {
   --piece-glow: var(--level-glow, 0);
 }
 
+/* ---------- objetivo del nivel ---------- */
+.stat-sub {
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-sub.is-max {
+  color: #8fe3ff;
+}
+
+.progress {
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(120, 180, 255, 0.16);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #38b6ff, #8fe3ff);
+  box-shadow: 0 0 10px rgba(80, 190, 255, 0.5);
+  transition: width 0.25s ease;
+}
+
+.progress.levelup {
+  animation: progress-pop 0.6s ease;
+}
+
+@keyframes progress-pop {
+  0%   { box-shadow: 0 0 0 0 rgba(143, 227, 255, 0.85); border-color: rgba(143, 227, 255, 0.9); }
+  45%  { box-shadow: 0 0 0 4px rgba(143, 227, 255, 0.28); border-color: rgba(143, 227, 255, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(143, 227, 255, 0); border-color: var(--line); }
+}
+
 /* ---------- overlay ---------- */
 .overlay {
   position: absolute;
@@ -353,6 +393,10 @@ body {
     flex-direction: row;
   }
 
+  .progress {
+    flex: 1 1 100%;
+  }
+
   .touch-controls {
     display: flex;
     width: min(100%, 400px);
@@ -364,5 +408,63 @@ body {
 @media (max-width: 380px) {
   .logo {
     display: none;
+  }
+}
+
+/* ---------- transiciones de la pieza ----------
+   La duración la fija el JS en --anim-dur (se acorta cuando el nivel acelera),
+   así la animación nunca se come el ritmo de la caída. */
+.cell.anim-rotate,
+.cell.anim-down,
+.cell.anim-left,
+.cell.anim-right {
+  animation-duration: var(--anim-dur, 100ms);
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+.cell.anim-rotate { animation-name: piece-rotate; }
+.cell.anim-down   { animation-name: piece-fall; }
+.cell.anim-left   { animation-name: piece-from-right; }
+.cell.anim-right  { animation-name: piece-from-left; }
+
+@keyframes piece-rotate {
+  from {
+    transform: rotate(calc(var(--anim-dir, 1) * -90deg)) scale(0.78);
+    opacity: 0.45;
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes piece-fall {
+  from { transform: translateY(calc(-1 * var(--cell))); }
+  to   { transform: translateY(0); }
+}
+
+@keyframes piece-from-right {
+  from { transform: translateX(var(--cell)); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes piece-from-left {
+  from { transform: translateX(calc(-1 * var(--cell))); }
+  to   { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell.anim-rotate,
+  .cell.anim-down,
+  .cell.anim-left,
+  .cell.anim-right,
+  .progress.levelup {
+    animation: none;
+  }
+
+  .progress-fill {
+    transition: none;
   }
 }

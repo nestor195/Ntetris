@@ -35,6 +35,9 @@
   var startBtn = document.getElementById('startBtn');
   var pauseBtn = document.getElementById('pauseBtn');
   var restartBtn = document.getElementById('restartBtn');
+  var levelTargetEl = document.getElementById('levelTarget');
+  var progressEl = document.getElementById('progress');
+  var progressFill = document.getElementById('progressFill');
 
   // ---------- creación de la grilla ----------
   var cells = [];
@@ -55,6 +58,10 @@
 
   // ---------- estado ----------
   var grid, current, nextType, bag, score, lines, level, state, dropCounter, lastTime, rafId;
+
+  // Transición pendiente: se aplica a las celdas de la pieza en el próximo render.
+  var pendingAnim = null;
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   function emptyGrid() {
     var g = [];
@@ -127,6 +134,7 @@
     if (state !== 'playing') return false;
     if (!collides(current.matrix, current.x + dx, current.y)) {
       current.x += dx;
+      pendingAnim = { kind: dx < 0 ? 'left' : 'right', dur: animDuration('move') };
       render();
       return true;
     }
@@ -137,10 +145,12 @@
     if (state !== 'playing') return;
     var rotated = rotateMatrix(current.matrix);
     var kicks = [0, -1, 1, -2, 2];
+    var giro = { kind: 'rotate', dir: 1, dur: animDuration('rotate') };
     for (var i = 0; i < kicks.length; i++) {
       if (!collides(rotated, current.x + kicks[i], current.y)) {
         current.matrix = rotated;
         current.x += kicks[i];
+        pendingAnim = giro;
         render();
         return;
       }
@@ -149,6 +159,7 @@
         current.matrix = rotated;
         current.x += kicks[i];
         current.y -= 1;
+        pendingAnim = giro;
         render();
         return;
       }
@@ -161,6 +172,7 @@
       return false;
     }
     current.y += 1;
+    pendingAnim = { kind: 'down', dur: animDuration('down') };
     return true;
   }
 
@@ -250,9 +262,52 @@
       void levelEl.offsetWidth; // reinicia la animación
       levelEl.classList.add('bump');
     }
+    updateLevelGoal(subio);
+  }
+
+  // Muestra el puntaje objetivo del nivel y cuánto falta para llegar.
+  function updateLevelGoal(subio) {
+    var maxed = level >= MAX_LEVEL;
+    var start = (level - 1) * LEVEL_STEP;
+    var target = level * LEVEL_STEP;
+    var pct = maxed ? 100 : ((score - start) / (target - start)) * 100;
+    pct = Math.max(0, Math.min(100, pct));
+
+    if (maxed) {
+      levelTargetEl.textContent = 'nivel máximo';
+      levelTargetEl.classList.add('is-max');
+    } else {
+      levelTargetEl.textContent = 'objetivo ' + target;
+      levelTargetEl.classList.remove('is-max');
+    }
+
+    progressFill.style.width = pct.toFixed(1) + '%';
+    progressEl.setAttribute('aria-valuemin', String(start));
+    progressEl.setAttribute('aria-valuemax', String(target));
+    progressEl.setAttribute('aria-valuenow', String(Math.min(score, target)));
+    progressEl.setAttribute('aria-valuetext', maxed
+      ? 'Nivel máximo alcanzado, ' + score + ' puntos'
+      : 'Nivel ' + level + ', ' + score + ' de ' + target + ' puntos para el siguiente nivel');
+
+    if (subio) {
+      progressEl.classList.remove('levelup');
+      void progressEl.offsetWidth; // reinicia la animación
+      progressEl.classList.add('levelup');
+    }
+  }
+
+  // La animación de la pieza se acorta a medida que sube la velocidad,
+  // para que en los niveles altos nunca se atrase ni se acumule.
+  function animDuration(kind) {
+    if (reduceMotion) return 0;
+    var interval = dropInterval();
+    if (kind === 'rotate') return Math.round(Math.min(120, Math.max(55, interval * 0.55)));
+    return Math.round(Math.min(95, Math.max(40, interval * 0.6)));
   }
 
   function render() {
+    var anim = pendingAnim;
+    pendingAnim = null;
     for (var i = 0; i < cells.length; i++) {
       cells[i].className = 'cell';
       cells[i].removeAttribute('data-piece');
@@ -260,7 +315,7 @@
     for (var y = 0; y < ROWS; y++) {
       for (var x = 0; x < COLS; x++) {
         var type = grid[y][x];
-        if (type) paintCell(x, y, type);
+        if (type) paintCell(x, y, type, null);
       }
     }
     if (current) {
@@ -270,17 +325,26 @@
           var by = current.y + py;
           var bx = current.x + px;
           if (by < 0) continue;
-          paintCell(bx, by, current.type);
+          paintCell(bx, by, current.type, anim);
         }
       }
     }
   }
 
-  function paintCell(x, y, type) {
+  function paintCell(x, y, type, anim) {
     if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
     var el = cells[y * COLS + x];
-    el.className = 'cell filled';
+    el.className = 'cell filled' + (anim ? ' anim-' + anim.kind : '');
     el.setAttribute('data-piece', type);
+    if (!anim) return;
+    if (anim.kind === 'rotate') el.style.setProperty('--anim-dir', String(anim.dir || 1));
+    if (anim.dur > 0) {
+      el.style.setProperty('--anim-dur', anim.dur + 'ms');
+      // reinicia la animación aunque la celda ya la estuviera corriendo
+      el.style.animation = 'none';
+      void el.offsetWidth;
+      el.style.animation = '';
+    }
   }
 
   function renderNext() {
@@ -354,6 +418,7 @@
   }
 
   function reset() {
+    pendingAnim = null;
     grid = emptyGrid();
     bag = [];
     score = 0;
@@ -513,6 +578,7 @@
     get score() { return score; },
     get lines() { return lines; },
     get level() { return level; },
+    get levelTarget() { return level >= MAX_LEVEL ? null : level * LEVEL_STEP; },
     get grid() { return grid; },
     get piece() {
       return current ? { type: current.type, x: current.x, y: current.y, matrix: current.matrix } : null;

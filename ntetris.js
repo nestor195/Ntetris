@@ -90,7 +90,7 @@
     return m.map(function (row) { return row.slice(); });
   }
 
-  function rotateMatrix(m) {
+  function rotateMatrix(m, dir) {
     var size = m.length;
     var out = [];
     for (var r = 0; r < size; r++) {
@@ -98,7 +98,8 @@
     }
     for (var y = 0; y < size; y++) {
       for (var x = 0; x < size; x++) {
-        out[x][size - 1 - y] = m[y][x];
+        if (dir < 0) out[size - 1 - x][y] = m[y][x];
+        else out[x][size - 1 - y] = m[y][x];
       }
     }
     return out;
@@ -141,11 +142,12 @@
     return false;
   }
 
-  function rotate() {
-    if (state !== 'playing') return;
-    var rotated = rotateMatrix(current.matrix);
-    var kicks = [0, -1, 1, -2, 2];
-    var giro = { kind: 'rotate', dir: 1, dur: animDuration('rotate') };
+  function rotate(dir) {
+    if (state !== 'playing' || !current) return;
+    dir = dir < 0 ? -1 : 1;
+    var rotated = rotateMatrix(current.matrix, dir);
+    var kicks = dir > 0 ? [0, -1, 1, -2, 2] : [0, 1, -1, 2, -2];
+    var giro = { kind: 'rotate', dir: dir, dur: animDuration('rotate') };
     for (var i = 0; i < kicks.length; i++) {
       if (!collides(rotated, current.x + kicks[i], current.y)) {
         current.matrix = rotated;
@@ -400,10 +402,13 @@
     }
   }
 
+  var overlaySub = document.getElementById('overlaySub');
+
   function showOverlay(title, text, buttonLabel) {
     overlayTitle.textContent = title;
     overlayText.textContent = text;
     startBtn.textContent = buttonLabel;
+    overlaySub.hidden = title !== 'Ntetris';
     overlay.hidden = false;
   }
 
@@ -432,7 +437,7 @@
     renderNext();
     render();
     setState('ready');
-    showOverlay('Ntetris', 'Flechas para mover, ↑ para rotar, espacio para bajar de golpe. En el celular, usá los botones de abajo.', 'Jugar');
+    showOverlay('Ntetris', 'Arrastrá el dedo para mover, tocá para rotar y deslizá abajo para bajar.', 'Jugar');
   }
 
   function start() {
@@ -507,6 +512,153 @@
     }
   });
 
+  // ---------- gestos sobre el tablero ----------
+  // Arrastrar: la pieza sigue al dedo, celda por celda.
+  // Tocar: rota. Deslizar abajo: baja suave; deslizar rápido: suelta de golpe.
+  // Deslizar arriba: rota al revés.
+  var TAP_SLOP = 12;     // px de movimiento tolerados para tomarlo como toque
+  var TAP_MS = 320;      // duración máxima de un toque
+  var SWIPE_MIN = 34;    // px mínimos para un deslizamiento vertical
+  var FLICK_VY = 0.85;   // px/ms desde donde el deslizamiento cuenta como rápido
+  var gesture = null;
+
+  function nowMs() {
+    return (window.performance && performance.now) ? performance.now() : Date.now();
+  }
+
+  function boardStep() {
+    var r = boardEl.getBoundingClientRect();
+    return { stepX: r.width / COLS, stepY: r.height / ROWS };
+  }
+
+  function pushSample(g, y) {
+    var t = nowMs();
+    g.samples.push({ t: t, y: y });
+    while (g.samples.length > 2 && t - g.samples[0].t > 140) g.samples.shift();
+  }
+
+  function verticalSpeed(g) {
+    if (g.samples.length < 2) return 0;
+    var a = g.samples[0];
+    var b = g.samples[g.samples.length - 1];
+    var dt = b.t - a.t;
+    return dt > 0 ? (b.y - a.y) / dt : 0;
+  }
+
+  function onPointerDown(e) {
+    if (state !== 'playing' || !current || gesture) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var step = boardStep();
+    gesture = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      t0: nowMs(),
+      stepX: step.stepX,
+      stepY: step.stepY,
+      piece: current,
+      pieceX0: current.x,
+      pieceY0: current.y,
+      samples: [],
+      flickDown: false
+    };
+    pushSample(gesture, e.clientY);
+    try { boardEl.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
+    e.preventDefault();
+  }
+
+  function onPointerMove(e) {
+    var g = gesture;
+    if (!g || e.pointerId !== g.id) return;
+    if (state !== 'playing' || current !== g.piece) return;
+    e.preventDefault();
+    var dx = e.clientX - g.x0;
+    var dy = e.clientY - g.y0;
+    pushSample(g, e.clientY);
+
+    // Un deslizamiento rápido hacia abajo se resuelve como "soltar" al final,
+    // así que mientras tanto no se baja la pieza celda por celda.
+    var vy = verticalSpeed(g);
+    if (vy > FLICK_VY && dy > SWIPE_MIN * 0.5) g.flickDown = true;
+
+    // horizontal: la pieza sigue al dedo, celda por celda
+    var wantX = g.pieceX0 + Math.round(dx / g.stepX);
+    var diff = wantX - current.x;
+    while (diff !== 0) {
+      if (!move(diff > 0 ? 1 : -1)) break;
+      diff = wantX - current.x;
+    }
+
+    // vertical: bajar suave acompañando el dedo
+    if (!g.flickDown && current === g.piece && state === 'playing') {
+      var wantY = g.pieceY0 + Math.round(dy / g.stepY);
+      var down = wantY - current.y;
+      while (down > 0 && state === 'playing' && current === g.piece) {
+        softDrop();
+        down = wantY - current.y;
+      }
+    }
+  }
+
+  function onPointerUp(e) {
+    var g = gesture;
+    if (!g || e.pointerId !== g.id) return;
+    gesture = null;
+    try { boardEl.releasePointerCapture(e.pointerId); } catch (err) { /* nada */ }
+    if (state !== 'playing' || current !== g.piece) return;
+
+    var dx = e.clientX - g.x0;
+    var dy = e.clientY - g.y0;
+    var dt = nowMs() - g.t0;
+    var ax = Math.abs(dx);
+    var ay = Math.abs(dy);
+
+    if (ax <= TAP_SLOP && ay <= TAP_SLOP && dt <= TAP_MS) {
+      rotate(1);
+      return;
+    }
+    if (ay > SWIPE_MIN && ay > ax) {
+      if (dy > 0) {
+        if (g.flickDown || (dt < 260 && dy / Math.max(dt, 1) > FLICK_VY)) hardDrop();
+      } else {
+        rotate(-1);
+      }
+    }
+  }
+
+  function onPointerCancel(e) {
+    if (gesture && e.pointerId === gesture.id) gesture = null;
+  }
+
+  function bindGestures() {
+    if (!window.PointerEvent) return;
+    boardEl.addEventListener('pointerdown', onPointerDown);
+    boardEl.addEventListener('pointermove', onPointerMove, { passive: false });
+    boardEl.addEventListener('pointerup', onPointerUp);
+    boardEl.addEventListener('pointercancel', onPointerCancel);
+    boardEl.addEventListener('lostpointercapture', onPointerCancel);
+    // el menú de "guardar imagen" / selección de iOS no tiene nada que hacer acá
+    boardEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  // Ajusta el tamaño de la celda al alto real disponible: el tablero nunca
+  // empuja el panel ni los botones fuera de la pantalla.
+  var gameEl = document.querySelector('.game');
+
+  function fitBoard() {
+    var root = document.documentElement;
+    var bodyStyle = getComputedStyle(document.body);
+    var padY = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+    var cell = Math.min(30, window.innerWidth * 0.08);
+    root.style.setProperty('--cell', cell.toFixed(2) + 'px');
+    for (var pass = 0; pass < 4; pass++) {
+      var overflow = gameEl.getBoundingClientRect().height + padY - window.innerHeight;
+      if (overflow <= 0.5) break;
+      cell = Math.max(10, cell - overflow / ROWS);
+      root.style.setProperty('--cell', cell.toFixed(2) + 'px');
+    }
+  }
+
   function bindTouchButtons() {
     var buttons = document.querySelectorAll('[data-action]');
     Array.prototype.forEach.call(buttons, function (btn) {
@@ -569,6 +721,18 @@
   });
 
   bindTouchButtons();
+  bindGestures();
+  fitBoard();
+  var fitPending = false;
+  window.addEventListener('resize', function () {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () {
+      fitPending = false;
+      fitBoard();
+    });
+  });
+  window.addEventListener('orientationchange', fitBoard);
   reset();
   rafId = requestAnimationFrame(loop);
 

@@ -44,17 +44,21 @@
       <div class="board" id="board" role="img" aria-label="Tablero de Tetris"></div>
       <div class="overlay" id="overlay">
         <h2 id="overlayTitle">Ntetris</h2>
-        <p id="overlayText">Flechas para mover, ↑ para rotar, espacio para bajar de golpe.</p>
+        <p id="overlayText">Arrastrá el dedo para mover, tocá para rotar y deslizá abajo para bajar.</p>
+        <p class="overlay-sub" id="overlaySub">En la compu: flechas, espacio, P y R.</p>
         <button type="button" class="btn" id="startBtn">Jugar</button>
       </div>
     </section>
 
     <nav class="touch-controls" aria-label="Controles táctiles">
-      <button type="button" class="tbtn" data-action="left" aria-label="Izquierda">◀</button>
-      <button type="button" class="tbtn" data-action="rotate" aria-label="Rotar">⟳</button>
-      <button type="button" class="tbtn" data-action="right" aria-label="Derecha">▶</button>
-      <button type="button" class="tbtn" data-action="down" aria-label="Bajar">▼</button>
-      <button type="button" class="tbtn tbtn-wide" data-action="drop" aria-label="Bajar de golpe">Soltar</button>
+      <p class="touch-hint">Arrastrá para mover · tocá para rotar · deslizá abajo para bajar</p>
+      <div class="tbtn-row">
+        <button type="button" class="tbtn" data-action="left" aria-label="Izquierda">◀</button>
+        <button type="button" class="tbtn" data-action="rotate" aria-label="Rotar">⟳</button>
+        <button type="button" class="tbtn" data-action="right" aria-label="Derecha">▶</button>
+        <button type="button" class="tbtn" data-action="down" aria-label="Bajar">▼</button>
+        <button type="button" class="tbtn tbtn-wide" data-action="drop" aria-label="Bajar de golpe">Soltar</button>
+      </div>
     </nav>
   </main>
   <script src="ntetris.js"></script>

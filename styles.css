@@ -178,6 +178,10 @@ body {
     0 18px 40px rgba(0, 0, 0, 0.5),
     0 0 calc(var(--glow) * 1px) rgba(90, 200, 255, 0.55);
   transition: box-shadow 0.4s ease;
+  /* los gestos sobre el tablero no scrollean ni hacen zoom */
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-touch-callout: none;
 }
 
 .board {
@@ -188,6 +192,12 @@ body {
   background: rgba(0, 0, 0, 0.45);
   border-radius: 8px;
   overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.board:active {
+  cursor: grabbing;
 }
 
 .cell {
@@ -293,12 +303,35 @@ body {
   max-width: 22ch;
 }
 
+.overlay-sub {
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 26ch;
+}
+
 /* ---------- controles táctiles ---------- */
 .touch-controls {
   grid-area: touch;
   display: none;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   justify-content: center;
+  align-items: stretch;
+}
+
+.touch-hint {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.3;
+  letter-spacing: 0.3px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.tbtn-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
 }
 
 .tbtn {
@@ -400,7 +433,11 @@ body {
   .touch-controls {
     display: flex;
     width: min(100%, 400px);
-    gap: 6px;
+    gap: 5px;
+  }
+
+  .tbtn {
+    height: 50px;
   }
 }
 

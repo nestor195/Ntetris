@@ -641,6 +641,56 @@
     boardEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
 
+  // ---------- sin recarga ni rebote por gesto ----------
+  // Arrastrar el dedo hacia abajo con la página arriba de todo hace que el
+  // navegador del celular recargue (Chrome) o rebote (Safari), y eso choca con
+  // el gesto de bajar la pieza. El CSS corta el overscroll; esto lo cubre en
+  // los navegadores que todavía no lo respetan, sin trabar el scroll normal
+  // cuando el contenido no entra en la pantalla.
+  function scrollableToward(node, dy) {
+    // la página entera (viewport)
+    var doc = document.scrollingElement || document.documentElement;
+    if (doc && doc.scrollHeight - doc.clientHeight > 1) {
+      if (dy > 0 ? doc.scrollTop > 0.5 : doc.scrollTop + doc.clientHeight < doc.scrollHeight - 0.5) return true;
+    }
+    var el = node;
+    while (el && el.nodeType === 1) {
+      var style = getComputedStyle(el);
+      if (/(auto|scroll|overlay)/.test(style.overflowY) && el.scrollHeight - el.clientHeight > 1) {
+        var top = el.scrollTop;
+        // dy > 0: el dedo baja, se scrollea hacia arriba (hace falta scrollTop)
+        if (dy > 0 ? top > 0.5 : top + el.clientHeight < el.scrollHeight - 0.5) return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  var touchY = 0;
+  var touchTracked = false;
+
+  function onDocTouchStart(e) {
+    touchTracked = e.touches.length === 1;
+    if (touchTracked) touchY = e.touches[0].clientY;
+  }
+
+  function onDocTouchMove(e) {
+    if (!touchTracked || e.touches.length !== 1 || e.defaultPrevented) return;
+    var target = e.target;
+    var y = e.touches[0].clientY;
+    var dy = y - touchY;
+    touchY = y;
+    if (!dy) return;
+    if (!scrollableToward(target, dy)) e.preventDefault();
+  }
+
+  function bindNoRefresh() {
+    document.addEventListener('touchstart', onDocTouchStart, { passive: true });
+    document.addEventListener('touchmove', onDocTouchMove, { passive: false });
+    // Safari: arrastrar el dedo en un elemento seleccionable abre el menú de copiar
+    document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  }
+
   // Ajusta el tamaño de la celda al alto real disponible: el tablero nunca
   // empuja el panel ni los botones fuera de la pantalla.
   var gameEl = document.querySelector('.game');
@@ -722,6 +772,7 @@
 
   bindTouchButtons();
   bindGestures();
+  bindNoRefresh();
   fitBoard();
   var fitPending = false;
   window.addEventListener('resize', function () {

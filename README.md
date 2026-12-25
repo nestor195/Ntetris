@@ -25,7 +25,7 @@ Todo se hace sobre el tablero, sin tocar los botones:
 - **Deslizar rápido hacia abajo**: la suelta de golpe, como la barra espaciadora.
 - **Deslizar hacia arriba**: rota al revés.
 
-El tablero tiene `touch-action: none`, así que los gestos no scrollean la página ni hacen zoom, y el resto de la página sigue funcionando normal. Cada gesto se mide contra la posición de la pieza (no contra los eventos), así que un dedo quieto o un movimiento largo no repiten el movimiento de más.
+El tablero tiene `touch-action: none`, así que los gestos no scrollean la página ni hacen zoom. Además `overscroll-behavior: none` en `html`/`body` y un `preventDefault` en el `touchmove` cortan el **pull-to-refresh** de Chrome en Android y el rebote de Safari en iPhone: arrastrar el dedo hacia abajo no recarga la página. Si el contenido no entra en la pantalla (por ejemplo con la letra más grande), el scroll normal sigue funcionando. Cada gesto se mide contra la posición de la pieza (no contra los eventos), así que un dedo quieto o un movimiento largo no repiten el movimiento de más.
 
 El tamaño de la celda se calcula al cargar y al girar el teléfono, para que el tablero, el panel y los botones entren siempre en pantalla.
 

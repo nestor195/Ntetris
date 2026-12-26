@@ -1,38 +1,51 @@
-/* Selector de juego: Ntetris o Ms. Pac-Man, en la misma página. */
+/* Selector de juego: Ntetris, Ms. Pac-Man o Juntar frutas, en la misma página. */
 (function () {
   'use strict';
 
-  var tetrisEl = document.getElementById('game-tetris');
-  var pacEl = document.getElementById('game-pacman');
+  var GAMES = ['tetris', 'pacman', 'frutas'];
+  var screens = {
+    tetris: document.getElementById('game-tetris'),
+    pacman: document.getElementById('game-pacman'),
+    frutas: document.getElementById('game-frutas')
+  };
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.game-tab'));
   var toPacman = document.getElementById('toPacmanBtn');
 
   function current() {
-    return document.body.getAttribute('data-game') === 'pacman' ? 'pacman' : 'tetris';
+    var g = document.body.getAttribute('data-game');
+    return GAMES.indexOf(g) >= 0 ? g : 'tetris';
   }
 
   function show(name) {
-    var pac = name === 'pacman';
-    if (pac === (current() === 'pacman')) {
+    if (GAMES.indexOf(name) < 0) name = 'tetris';
+    var from = current();
+
+    if (name === from) {
       // ya está en pantalla, solo asegura el tamaño
-      if (pac && window.MsPacman) window.MsPacman.fit();
+      if (name === 'pacman' && window.MsPacman) window.MsPacman.fit();
+      if (name === 'frutas' && window.Frutas) window.Frutas.fit();
       return;
     }
-    document.body.setAttribute('data-game', pac ? 'pacman' : 'tetris');
-    tetrisEl.hidden = pac;
-    pacEl.hidden = !pac;
+
+    document.body.setAttribute('data-game', name);
+    GAMES.forEach(function (g) {
+      if (screens[g]) screens[g].hidden = g !== name;
+    });
     tabs.forEach(function (tab) {
-      var on = tab.getAttribute('data-game') === (pac ? 'pacman' : 'tetris');
+      var on = tab.getAttribute('data-game') === name;
       tab.classList.toggle('is-active', on);
       tab.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if (pac) {
-      if (window.Ntetris && window.Ntetris.state === 'playing') window.Ntetris.pause();
-      if (window.MsPacman) window.MsPacman.show();
-    } else {
-      if (window.MsPacman) window.MsPacman.hide();
-      if (window.Ntetris && window.Ntetris.fit) window.Ntetris.fit();
-    }
+
+    // el que queda atrás se pausa
+    if (window.Ntetris && window.Ntetris.state === 'playing') window.Ntetris.pause();
+    if (window.MsPacman && name !== 'pacman') window.MsPacman.hide();
+    if (window.Frutas && name !== 'frutas') window.Frutas.hide();
+
+    if (name === 'pacman' && window.MsPacman) window.MsPacman.show();
+    if (name === 'frutas' && window.Frutas) window.Frutas.show();
+    if (name === 'tetris' && window.Ntetris && window.Ntetris.fit) window.Ntetris.fit();
+
     if (window.scrollTo) window.scrollTo(0, 0);
   }
 

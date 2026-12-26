@@ -5,14 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#0b0f1a">
   <link rel="icon" href="data:,">
-  <title>Ntetris · Ms. Pac-Man</title>
+  <title>Ntetris · Ms. Pac-Man · Frutas</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="mspacman.css">
+  <link rel="stylesheet" href="frutas.css">
 </head>
 <body data-game="tetris">
   <nav class="game-tabs" role="tablist" aria-label="Elegí el juego">
     <button type="button" class="game-tab is-active" id="tabTetris" data-game="tetris" role="tab" aria-selected="true">Ntetris</button>
     <button type="button" class="game-tab" id="tabPacman" data-game="pacman" role="tab" aria-selected="false">Ms. Pac-Man</button>
+    <button type="button" class="game-tab" id="tabFrutas" data-game="frutas" role="tab" aria-selected="false">Frutas</button>
   </nav>
 
   <main class="game" id="game-tetris">
@@ -122,8 +124,45 @@
     <p class="pm-hint" id="pmHint">Arrastrá el dedo por el laberinto para mover a Ms. Pac-Man · tocá para pausa</p>
   </main>
 
+  <main class="game game-frutas" id="game-frutas" hidden>
+    <header class="panel fr-panel">
+      <h1 class="logo fr-logo">FRUTAS</h1>
+      <div class="stats fr-stats">
+        <div class="stat">
+          <span class="stat-label">Puntaje</span>
+          <span class="stat-value" id="frScore">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Récord</span>
+          <span class="stat-value" id="frBest">0</span>
+        </div>
+        <div class="stat stat-fruit">
+          <span class="stat-label">Siguiente</span>
+          <canvas id="frNext" width="44" height="44" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="side-actions">
+        <button type="button" class="btn btn-small" id="frPauseBtn">Pausa</button>
+        <button type="button" class="btn btn-small" id="frRestartBtn">Reiniciar</button>
+      </div>
+    </header>
+
+    <section class="fr-board-wrap">
+      <canvas id="frCanvas" width="374" height="565" role="img" aria-label="Caja para juntar frutas"></canvas>
+      <div class="overlay" id="frOverlay">
+        <h2 id="frOverlayTitle">JUNTAR FRUTAS</h2>
+        <p id="frOverlayText">Soltá frutas en la caja. Dos iguales se juntan y se transforman en una más grande. Si la pila pasa la línea de arriba, se termina.</p>
+        <p class="overlay-sub" id="frOverlaySub">Arrastrá el dedo y soltá en el celular · flechas y espacio en la compu</p>
+        <button type="button" class="btn" id="frStartBtn">Jugar</button>
+      </div>
+    </section>
+
+    <p class="fr-hint" id="frHint">Arrastrá para apuntar y soltá para tirar la fruta · P pausa · R reinicia</p>
+  </main>
+
   <script src="ntetris.js"></script>
   <script src="mspacman.js"></script>
+  <script src="frutas.js"></script>
   <script src="games.js"></script>
 </body>
 </html>

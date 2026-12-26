@@ -1,6 +1,6 @@
-# Ntetris · Ms. Pac-Man
+# Ntetris · Ms. Pac-Man · Frutas
 
-Dos juegos en la misma página, sin frameworks ni dependencias. Arriba de todo hay dos pestañas (**Ntetris** y **Ms. Pac-Man**) para pasar de uno al otro; también se puede entrar desde el botón *Jugar Ms. Pac-Man* de la pantalla de inicio del Tetris. Al cambiar de juego, el que queda atrás se pausa.
+Tres juegos en la misma página, sin frameworks ni dependencias. Arriba de todo hay tres pestañas (**Ntetris**, **Ms. Pac-Man** y **Frutas**) para pasar de uno al otro; también se puede entrar a Ms. Pac-Man desde el botón *Jugar Ms. Pac-Man* de la pantalla de inicio del Tetris. Al cambiar de juego, el que queda atrás se pausa.
 
 ## Ntetris
 
@@ -71,6 +71,24 @@ Reglas, como el arcade:
 
 En el celular el laberinto se ajusta al ancho y al alto de la pantalla: entra sin scroll, sin zoom y sin recarga por gesto (`touch-action: none`, `overscroll-behavior: none` y el mismo bloqueo de `touchmove` que usa el Tetris).
 
+## Frutas
+
+El juego de juntar frutas, estilo *Suika*: caen frutas dentro de una caja y dos iguales que se tocan se juntan en una más grande. Está dibujado en un `<canvas>` y la física es propia, sin librerías.
+
+- **En la compu**: **← →** mueven la fruta que espera arriba, **espacio** o **Enter** la sueltan, **P** pausa y **R** reinicia.
+- **En el celular**: arrastrá el dedo para apuntar y soltá para tirar la fruta. Un toque sin arrastrar también la tira donde tocaste.
+
+Reglas:
+
+- Las frutas caen solas: ruedan, se apilan y se empujan entre ellas.
+- Dos frutas **iguales** que se tocan se juntan en la siguiente más grande y suman puntos.
+- Hay once frutas: cereza, frutilla, uva, mandarina, naranja, manzana, pera, durazno, ananá, melón y sandía. De arriba solo caen las cinco más chicas.
+- Dos sandías juntas revientan y suman 100 puntos.
+- Si la pila queda por encima de la línea punteada durante casi dos segundos, se termina la partida; mientras está pasada de la línea, la línea se pone roja.
+- Récord guardado en el navegador (`localStorage`).
+
+La física usa pasos fijos (120 por segundo, como mucho seis por cuadro): gravedad, choques entre frutas con rebote y roce, y choques contra las paredes y el piso. Así la pila se acomoda igual en cualquier pantalla, sin depender de los cuadros por segundo.
+
 ## Archivos
 
 - `index.html` — estructura del tablero, panel de puntaje y controles.
@@ -78,4 +96,6 @@ En el celular el laberinto se ajusta al ancho y al alto de la pantalla: entra si
 - `ntetris.js` — lógica del Tetris: piezas, rotación, colisiones, líneas, niveles y velocidad.
 - `mspacman.js` — Ms. Pac-Man: laberintos, movimiento, inteligencia de los fantasmas, puntos, frutas, vidas y niveles.
 - `mspacman.css` — pestañas de juego y diseño del panel y del tablero de Ms. Pac-Man.
-- `games.js` — el selector que muestra un juego y pausa el otro.
+- `frutas.js` — Juntar frutas: física de las frutas, choques, mezclas, puntos y línea de peligro.
+- `frutas.css` — diseño del panel y de la caja de Juntar frutas.
+- `games.js` — el selector que muestra un juego y pausa los otros.

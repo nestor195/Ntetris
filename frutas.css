@@ -1,0 +1,128 @@
+/* ---------- Juntar frutas ---------- */
+.game-frutas {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "panel board"
+    "hint hint";
+}
+
+.fr-panel {
+  width: 148px;
+}
+
+.fr-logo {
+  font-size: 15px;
+  letter-spacing: 3px;
+  color: #8ee06b;
+  text-shadow: 0 0 14px rgba(120, 230, 120, 0.4);
+}
+
+.fr-stats .stat-value {
+  font-size: 18px;
+}
+
+#frNext {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin-top: 2px;
+}
+
+.fr-board-wrap {
+  grid-area: board;
+  position: relative;
+  padding: 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1b2540, #0e1424);
+  border: 1px solid rgba(120, 180, 255, 0.18);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 18px 40px rgba(0, 0, 0, 0.5);
+  /* los gestos sobre la caja no scrollean, no hacen zoom ni recargan */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  line-height: 0;
+}
+
+#frCanvas {
+  display: block;
+  border-radius: 10px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+#frCanvas:active {
+  cursor: grabbing;
+}
+
+.fr-board-wrap .overlay {
+  line-height: 1.45;
+}
+
+.fr-board-wrap .overlay[hidden] {
+  display: none;
+}
+
+.fr-hint {
+  grid-area: hint;
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.35;
+  letter-spacing: 0.3px;
+  text-align: center;
+  color: var(--muted);
+}
+
+@media (max-width: 620px), (max-height: 560px) {
+  .game-frutas {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "panel"
+      "board"
+      "hint";
+    justify-items: center;
+  }
+
+  .fr-panel {
+    width: min(100%, 340px);
+  }
+
+  .fr-logo {
+    flex: 1 1 auto;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-align: center;
+  }
+
+  .fr-stats .stat {
+    padding: 3px 6px;
+  }
+
+  .fr-stats .stat-value {
+    font-size: 14px;
+  }
+
+  .fr-stats .stat-label {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+
+  #frNext {
+    width: 22px;
+    height: 22px;
+  }
+
+  .fr-board-wrap .overlay {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .fr-board-wrap .overlay h2 {
+    font-size: 18px;
+  }
+
+  .fr-board-wrap .overlay p {
+    font-size: 12px;
+  }
+}
